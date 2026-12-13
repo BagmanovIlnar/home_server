@@ -22,6 +22,7 @@ RUN echo "samba" && apt-get update \
 RUN echo 'krb5-config krb5-config/default_realm string HOME.ARPA' | debconf-set-selections \
  && echo 'krb5-config krb5-config/kerberos_servers string service_samba_addc' | debconf-set-selections \
  && echo 'krb5-config krb5-config/admin_server string service_samba_addc' | debconf-set-selections \
- && apt-get install -y samba winbind krb5-user dnsutils ldb-tools
+# libnss-winbind — чтобы система видела доменных пользователей (getent/chown); в 26.04 ставится отдельно
+ && apt-get install -y samba winbind libnss-winbind krb5-user dnsutils ldb-tools
 
 CMD ["bash","/run.sh"]

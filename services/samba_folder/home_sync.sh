@@ -8,7 +8,8 @@
 BASE=/var/home-service/users
 DELETED=$BASE/.deleted
 INTERVAL=${SYNC_INTERVAL:-60}
-SKIP_USERS="Administrator krbtgt Guest"
+# в нижнем регистре: wbinfo -u отдаёт встроенные учётки как «administrator»/«guest», сравнение без учёта регистра
+SKIP_USERS="administrator krbtgt guest"
 
 while :; do
     sleep "$INTERVAL"
@@ -20,7 +21,7 @@ while :; do
     # 1) создать отсутствующие домашние каталоги
     while IFS= read -r u; do
         [ -z "$u" ] && continue
-        case " $SKIP_USERS " in *" $u "*) continue ;; esac
+        case " $SKIP_USERS " in *" ${u,,} "*) continue ;; esac
         case "$u" in *'$'*) continue ;; esac          # машинные учётки (NAS$, DC1$)
         home="$BASE/$u"
         if [ ! -d "$home" ]; then
