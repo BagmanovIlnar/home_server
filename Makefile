@@ -35,7 +35,7 @@ PRUNE := docker image prune -f && docker builder prune -f
   down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-ldapmanager down-searxng down-portainer \
   build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-ldapmanager build-searxng build-portainer \
   remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-ldapmanager remove-searxng remove-portainer \
-  logs ps users user-add user-del user-pass
+  logs ps users user-add user-del user-pass folders-link
 
 help: ## показать эту справку
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -137,6 +137,23 @@ build-tg: ## пересобрать образ Telegram-прокси из github
 	docker compose build $(TG)
 build-media: ## скачать/обновить готовые образы media-стека (pull)
 	docker compose pull $(MEDIA)
+
+# ---------- ДАННЫЕ НА БОЛЬШОМ ДИСКЕ ----------
+# folders/ целиком копируется на большой диск и заменяется символической ссылкой: compose монтирует пути
+# через ссылку, после перезагрузки ничего делать не нужно. Git ссылку не видит (folders в .gitignore),
+# а отслеживаемые заглушки folders/**/.gitignore git за symlink не ходит смотреть (показал бы "удалены") —
+# им выставляется skip-worktree, локально, без коммита.
+BIG ?=
+folders-link: ## перенести folders/ на большой диск и заменить ссылкой: make folders-link BIG=/путь/на/большом/диске (стек на время останавливается)
+	@test -n "$(BIG)" || { echo "Укажи путь на большом диске: make folders-link BIG=/mnt/big/home_server/folders"; exit 1; }; \
+	if [ -L folders ]; then echo "folders/ уже ссылка → $$(readlink folders)"; exit 0; fi; \
+	test -d folders || { echo "folders/ не найдена"; exit 1; }; \
+	mkdir -p $(BIG); \
+	test "$$(df -P $(BIG) | awk 'NR==2{print $$1}')" != "$$(df -P . | awk 'NR==2{print $$1}')" || { echo "$(BIG) на том же диске, что и репозиторий — диск смонтирован?"; exit 1; }; \
+	printf "Скопировать folders/ в $(BIG)/ и заменить папку ссылкой? [y/N] "; read a; [ "$$a" = y ] || { echo "ОТМЕНЕНО"; exit 1; }; \
+	docker compose stop && sudo cp -a folders/. $(BIG)/ && sudo rm -rf folders && ln -s $(BIG) folders \
+	  && git ls-files -z folders | xargs -0 -r git update-index --skip-worktree \
+	  && docker compose start && echo "Готово: folders/ → $(BIG)"
 
 # ---------- ПОЛНОЕ УДАЛЕНИЕ (контейнер + образ + volume + данные) ----------
 # Удаляется ВСЁ, что связано с сервисом: контейнер, образ, анонимные volume,
