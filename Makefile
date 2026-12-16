@@ -18,8 +18,7 @@ TG   := service_tg_ws_proxy
 REG  := service_registry
 VW   := service_vaultwarden
 ACE  := service_acestream
-ACEP := service_acestream_proxy service_acestream_web
-ACEALL := $(ACE) $(ACEP)
+ACEALL := $(ACE) service_acestream_proxy
 MT   := service_metube
 HLS  := service_hls_dl
 LDAPM := service_ldap_manager
@@ -63,7 +62,7 @@ up-ldapmanager: ## запустить LDAP Manager — web-менеджер ка
 	docker compose up -d $(LDAPM)
 up-searxng: ## запустить SearXNG (приватный поиск)
 	docker compose up -d $(SXNG)
-up-acestream: ## запустить Ace Stream: движок + Proxy + Web UI (первый запуск — сборка ~5 мин)
+up-acestream: ## запустить Ace Stream: движок + Proxy с веб-интерфейсом (первый запуск — сборка ~5 мин)
 	docker compose up -d $(ACEALL)
 up-vaultwarden: ## запустить Vaultwarden (пароли)
 	docker compose up -d $(VW)
@@ -94,7 +93,7 @@ down-ldapmanager: ## остановить LDAP Manager
 	docker compose stop $(LDAPM)
 down-searxng: ## остановить SearXNG
 	docker compose stop $(SXNG)
-down-acestream: ## остановить Ace Stream (движок + Proxy + Web UI)
+down-acestream: ## остановить Ace Stream (движок + Proxy)
 	docker compose stop $(ACEALL)
 down-vaultwarden: ## остановить Vaultwarden
 	docker compose stop $(VW)
@@ -128,7 +127,7 @@ build-ldapmanager: ## пересобрать образ LDAP Manager из github
 	docker compose build $(LDAPM)
 build-searxng: ## скачать/обновить образ SearXNG
 	docker compose pull $(SXNG)
-build-acestream: ## пересобрать образы Ace Stream (движок: версия — ACESTREAM_URL; proxy/web: обновление из github)
+build-acestream: ## пересобрать образы Ace Stream (движок: версия — ACESTREAM_URL; proxy: обновление из github)
 	docker compose build $(ACEALL)
 build-vaultwarden: ## скачать/обновить образ Vaultwarden
 	docker compose pull $(VW)
@@ -225,7 +224,7 @@ remove-vaultwarden: ## !!! удалить Vaultwarden полностью: кон
 	echo "OK: $(VW) удалён полностью (контейнер, образ, база паролей)"
 	@$(PRUNE)
 
-remove-acestream: ## !!! удалить Ace Stream полностью (движок + Proxy + Web UI): контейнеры, образы, кэш (folders/acestream)
+remove-acestream: ## !!! удалить Ace Stream полностью (движок + Proxy): контейнеры, образы, кэш (folders/acestream)
 	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить $(ACEALL) БЕЗВОЗВРАТНО (контейнеры, образы, кэш стримов)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
 	@for s in $(ACEALL); do \
 		img=$$(docker compose images -q $$s 2>/dev/null); \

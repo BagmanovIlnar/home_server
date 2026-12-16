@@ -381,7 +381,8 @@ services:
   # ============================================================
   # Ace Stream Proxy — прокси над движком (сборка из github):
   # шаринг сессий движка между устройствами, HLS/TS-раздача,
-  # транскод для браузера, REST API + Swagger (:8085/swagger-ui)
+  # транскод для браузера, REST API + Swagger (:8085/swagger-ui),
+  # встроенный веб-интерфейс (:8085/)
   # ============================================================
   service_acestream_proxy:
     restart: always
@@ -397,23 +398,6 @@ services:
       - ACESTREAM_URI=service_acestream
     ports:
       - 8085:8080
-
-  # ============================================================
-  # Ace Stream Web UI — веб-интерфейс к прокси (сборка из github,
-  # nginx): список каналов/стримов, плеер в браузере.
-  # API и потоки проксирует на service_acestream_proxy (same-origin)
-  # ============================================================
-  service_acestream_web:
-    restart: always
-    container_name: service_acestream_web
-    build:
-      context: https://github.com/BagmanovIlnar/acestream-proxy-web-ui.git
-    depends_on:
-      - service_acestream_proxy
-    environment:
-      - PROXY_URL=http://service_acestream_proxy:8080
-    ports:
-      - 8086:80
 
   #service_ftp:
   #  restart: always

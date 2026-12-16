@@ -21,8 +21,7 @@
 | `service_registry` | Docker Registry — хранилище собственных образов | 5000 |
 | `service_vaultwarden` | Vaultwarden — пароли (Bitwarden-совместимый сервер) | 8222 |
 | `service_acestream` | Ace Stream Engine 3.2.11 — p2p-стриминг | 6878 |
-| `service_acestream_proxy` | Ace Stream Proxy — шаринг сессий движка, HLS/TS, транскод | 8085 |
-| `service_acestream_web` | Ace Stream Web UI — веб-интерфейс к прокси | 8086 |
+| `service_acestream_proxy` | Ace Stream Proxy — шаринг сессий движка, HLS/TS, транскод + веб-интерфейс | 8085 |
 | `service_metube` | MeTube — загрузка видео с YouTube и 100+ сайтов (yt-dlp) → /media/youtube | 8081 |
 | `service_hls_dl` | HLS-DL — загрузчик видео (HLS/m3u8, YouTube, сайты с плеерами), **вход через домен AD** | 8087 |
 | `service_ldap_manager` | LDAP Manager — web-менеджер каталога AD (записи, группы, пароли), **вход через домен AD** | 8088 |
@@ -70,7 +69,7 @@ make remove-media                  # + все загрузки и медиате
 make remove-tg                     # + Telegram-прокси (данных нет)
 make remove-registry              # + ВСЕ образы в registry
 make remove-vaultwarden           # + база паролей ВСЕХ пользователей!
-make remove-acestream             # + кэш стримов (движок + Proxy + Web UI)
+make remove-acestream             # + кэш стримов (движок + Proxy)
 make remove-metube                # + все загруженные видео
 make remove-hlsdl                 # + все загрузки HLS-DL (folders/hls_dl)
 make remove-ldapmanager           # LDAP Manager (данных нет — сервис без состояния)
@@ -241,17 +240,17 @@ Bitwarden-совместимый сервер (`vaultwarden/server`; у linuxser
 
 Обновление версии: поменять `ACESTREAM_URL` в `services/acestream/Dockerfile` на свежий тарбл с [download.acestream.media/linux](https://download.acestream.media/linux/) → `make build-acestream && make up-acestream`.
 
-## Ace Stream Proxy + Web UI (мультиэкранный просмотр)
+## Ace Stream Proxy (мультиэкранный просмотр)
 
-Пара сервисов поверх движка (собираются из github: [acestream-proxy](https://github.com/BagmanovIlnar/acestream-proxy), [acestream-proxy-web-ui](https://github.com/BagmanovIlnar/acestream-proxy-web-ui)):
+Сервис поверх движка (собирается из github: [acestream-proxy](https://github.com/BagmanovIlnar/acestream-proxy)) — прокси со **встроенным веб-интерфейсом** (отдельный web-ui на :8086 удалён, интерфейс объединён с прокси):
 
 - `service_acestream_proxy` (:8085) — шаринг сессий движка (N устройств на одной трансляции = 1 сессия), TS/HLS-раздача для VLC/ТВ, транскод в h264+aac для браузера, плейлист `http://<IP>:8085/playlist.m3u`, REST API + Swagger: `http://<IP>:8085/swagger-ui`.
-- `service_acestream_web` (:8086) — веб-интерфейс: список каналов, активные стримы, плеер в браузере; API и потоки проксирует на прокси (same-origin).
+- Веб-интерфейс: `http://<IP>:8085/` — список каналов, активные стримы, плеер в браузере (same-origin, без отдельного nginx).
 
-Связь: `proxy → http://service_acestream:6878` (ACESTREAM_URI), `web → http://service_acestream_proxy:8080` (PROXY_URL) — по именам сервисов в общей сети compose.
+Связь: `proxy → http://service_acestream:6878` (ACESTREAM_URI) — по имени сервиса в общей сети compose.
 
 ```bash
-make up-acestream        # запуск всей связки: движок + Proxy + Web UI (первый — сборка)
+make up-acestream        # запуск связки: движок + Proxy с веб-интерфейсом (первый — сборка)
 ```
 
 **Плейлист каналов**: не настроен — каналы запускаются вручную (content-id / `acestream://`-ссылка в Web UI). Понадобится список каналов — верни одну строку в environment сервиса: `ACESTREAM_PLAYLIST_URL=file:///data/playlist.m3u` (+ том `./folders/acestream:/data:ro`) или url провайдера `http(s)://...`.
