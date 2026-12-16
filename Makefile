@@ -35,7 +35,7 @@ PRUNE := docker image prune -f && docker builder prune -f
   down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-ldapmanager down-searxng down-portainer \
   build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-ldapmanager build-searxng build-portainer \
   remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-ldapmanager remove-searxng remove-portainer \
-  logs ps users user-add user-del user-pass folders-link
+  logs ps users user-add user-del user-pass folders-link folders-unlink
 
 help: ## показать эту справку
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -151,9 +151,17 @@ folders-link: ## перенести folders/ на большой диск и з�
 	mkdir -p $(BIG); \
 	test "$$(df -P $(BIG) | awk 'NR==2{print $$1}')" != "$$(df -P . | awk 'NR==2{print $$1}')" || { echo "$(BIG) на том же диске, что и репозиторий — диск смонтирован?"; exit 1; }; \
 	printf "Скопировать folders/ в $(BIG)/ и заменить папку ссылкой? [y/N] "; read a; [ "$$a" = y ] || { echo "ОТМЕНЕНО"; exit 1; }; \
-	docker compose stop && sudo cp -a folders/. $(BIG)/ && sudo rm -rf folders && ln -s $(BIG) folders \
+	Running="$$(docker compose ps --services)"; docker compose stop && sudo cp -a folders/. $(BIG)/ && sudo rm -rf folders && ln -s $(BIG) folders \
 	  && git ls-files -z folders | xargs -0 -r git update-index --skip-worktree \
-	  && docker compose start && echo "Готово: folders/ → $(BIG)"
+	  && echo "$$Running" | xargs -r docker compose start && echo "Готово: folders/ → $(BIG)"
+
+folders-unlink: ## отмена folders-link: вернуть folders/ с большого диска в каталог репозитория (копия на диске остаётся)
+	@if [ ! -L folders ]; then echo "folders/ — не ссылка, отменять нечего"; exit 0; fi; \
+	T="$$(readlink folders)"; test -d "$$T" || { echo "Цель ссылки $$T не найдена"; exit 1; }; \
+	printf "Скопировать $$T/ обратно в folders/ и убрать ссылку? [y/N] "; read a; [ "$$a" = y ] || { echo "ОТМЕНЕНО"; exit 1; }; \
+	Running="$$(docker compose ps --services)"; docker compose stop && rm folders && mkdir folders && sudo cp -a "$$T/." folders/ \
+	  && git ls-files -z folders | xargs -0 -r git update-index --no-skip-worktree \
+	  && echo "$$Running" | xargs -r docker compose start && echo "Готово: folders/ — каталог. Копия осталась в $$T — удали вручную после проверки"
 
 # ---------- ПОЛНОЕ УДАЛЕНИЕ (контейнер + образ + volume + данные) ----------
 # Удаляется ВСЁ, что связано с сервисом: контейнер, образ, анонимные volume,
