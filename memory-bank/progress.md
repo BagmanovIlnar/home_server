@@ -1,6 +1,7 @@
 # Progress: Home Server
 
 ## What Works
+- ✅ **HLS-DL: «↻» у ошибки** (2026-12-17, локально, НЕ запушен): неудавшееся задание возвращается в очередь тем же запросом (`POST /api/jobs/{id}/retry`), yt-dlp докачивает по .part
 - ✅ **Watchtower** service_watchtower (2026-12-17, локально, НЕ запушен; ждёт `make up-watchtower` на сервере): автообновление образов media-стека и Plex ежедневно в 05:00 (образ nickfedor/watchtower:1.25.1 — продолжение архивированного containrrr); данных нет
 - ✅ **Развёртывание с нуля проверено на сервере (2026-12-13): полный стек** — после полной очистки сервера `make up` поднял все 20 сервисов (~45 мин), домен спровиженен, NAS ввёлся в домен, все порты отвечают, e2e-тест LDAP Manager зелёный. Ранее (2026-12-12) проверялось на подмножестве из 6 сервисов: чистая Ubuntu 26.04 → clone в ~/home_server → .env → `docker compose up -d --build` для DC + hls_dl + ldap_manager + acestream(+proxy+web) — всё поднялось, домен спровиженен, LDAP-bind по .env-паролю работает с LAN (подробности в activeContext)
 - ✅ **Samba AD DC** (service_samba_addc): новый сервис — домен-контроллер (DNS+Kerberos+LDAP+GC), provisioning при первом старте, база персистентна в folders/samba_addc/, healthcheck через SRV-запрос; ФИЗИЧЕСКИ НЕ РАЗВЁРНУТ на сервере — код написан, ждёт docker compose up
