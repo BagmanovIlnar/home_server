@@ -18,9 +18,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 libpython3.10 \
       python3-greenlet python3-gevent python3-psutil python3-simplejson \
       libxml2 libxslt1.1 libsqlite3-0 \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /opt/acestream \
-    && curl -sSL "$ACESTREAM_URL" | tar -xz -C /opt/acestream
+    && rm -rf /var/lib/apt/lists/*
+# движок (77 МБ): сервер рвёт соединение посреди загрузки → качаем в файл с докачкой (-C -), до 20 попыток — как браузер;
+# отдельный слой, чтобы повтор сборки не повторял apt
+RUN mkdir -p /opt/acestream \
+    && for i in $(seq 20); do curl -fsSL -C - -o /tmp/ace.tgz "$ACESTREAM_URL" && break; sleep 5; done \
+    && tar -xzf /tmp/ace.tgz -C /opt/acestream && rm /tmp/ace.tgz
 COPY --from=builder /install/local /usr/local
 COPY --chmod=755 run.sh /run.sh
 COPY --chmod=755 clean.sh /clean.sh
