@@ -7,6 +7,7 @@
 - **Kerberos/krb5** — аутентификация (порты 88, 464)
 - **Media-стек (linuxserver)** — qBittorrent (8080 web UI, 6881 tcp/udp peer), Radarr 7878, Sonarr 8989, Lidarr 8686, Jellyfin 8096; связаны общими томами /downloads (qBittorrent+*arr) и /media (*arr+Jellyfin) + default-сеть compose
 - **Portainer** (portainer/portainer-ce) — web-UI Docker, порт 9443 (https), docker.sock монтируется (root-доступ к хосту — осознанно), данные folders/portainer
+- **Watchtower** (nickfedor/watchtower:1.25.1 — продолжение архивированного containrrr/watchtower) — автообновление готовых образов media-стека и Plex (список в `command:`), `WATCHTOWER_SCHEDULE=0 0 5 * * *` (ежедневно 05:00 MSK; 6 полей: сек мин час день месяц нед), `WATCHTOWER_CLEANUP=true`, docker.sock монтируется, web-UI и данных нет; свои сборки из git не трогает
 - **MeTube** (alexta69/metube, порт 8081) — yt-dlp web-UI, /downloads = folders/metube/downloads; **SearXNG** (searxng/searxng, 8888→8080) — метапоисковик, settings автогенерация при первом старте
 - **Bazarr** (lscr.io/linuxserver/bazarr) — субтитры для media-стека, порт 6767, том /media; API Radarr/Sonarr через UI
 - **Ace Stream Engine 3.2.11** — кастомная сборка (ubuntu:22.04 base + официальный тарбл download.acestream.media/linux; cp310 => только 22.04), порт 6878, multi-stage (builder: apsw/lxml/PyNaCl/pycryptodome/isodate), healthcheck get_version

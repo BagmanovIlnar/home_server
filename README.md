@@ -27,6 +27,7 @@
 | `service_ldap_manager` | LDAP Manager — web-менеджер каталога AD (записи, группы, пароли), **вход через домен AD** | 8088 |
 | `service_searxng` | SearXNG — приватный метапоисковик | 8888 |
 | `service_portainer` | Portainer — web-UI управления Docker | 9443 |
+| `service_watchtower` | Watchtower — автообновление образов media-стека и Plex (ежедневно в 05:00), без web-UI | — |
 | ~~service_ftp~~ | Отключён (закомментирован) | — |
 
 ### Как связаны media-сервисы
@@ -57,7 +58,7 @@ make logs   # ждать "provisioned" у service_samba_addc и статуса h
 
 ```bash
 # запуск / остановка / сборка: весь стек или по группе
-# (up-dc, up-nas, up-plex, up-media, up-tg, up-registry, up-vaultwarden, up-acestream, up-metube, up-hlsdl, up-searxng, up-portainer)
+# (up-dc, up-nas, up-plex, up-media, up-tg, up-registry, up-vaultwarden, up-acestream, up-metube, up-hlsdl, up-searxng, up-portainer, up-watchtower)
 make up / down / build            # весь стек (down = только остановка, данные живы)
 make up-nas / down-nas / build-dc # конкретный сервис
 
@@ -75,6 +76,7 @@ make remove-hlsdl                 # + все загрузки HLS-DL (folders/hl
 make remove-ldapmanager           # LDAP Manager (данных нет — сервис без состояния)
 make remove-searxng               # + настройки поиска
 make remove-portainer             # + настройки и учётки Portainer
+make remove-watchtower            # Watchtower (данных нет)
 make remove-plex                   # + медиатека
 
 # пользователи домена
@@ -344,6 +346,15 @@ Web-UI ([BagmanovIlnar/ldap_manager](https://github.com/BagmanovIlnar/ldap_manag
 Первый вход: `https://<IP-сервера>:9443` → создать администратора. ⚠️ У Portainer есть таймаут: если не создать админа в течение ~10 минут после старта, контейнер уходит в protected — перезапусти: `make down-portainer && make up-portainer`.
 
 Дальше: Get Started → локальное окружение (local) — контейнеры/образы/тома/сети/логи/консоли всего стека в браузере. По сути это GUI поверх того же docker compose, стеки в `docker-compose.yml` оно не заменяет.
+
+## Watchtower (автообновление образов)
+
+Готовые образы media-стека и Plex обновляются сами: ежедневно в **05:00** Watchtower тянет свежий тег и, если он изменился, пересоздаёт контейнер (настройки в `folders/` не трогаются). На это время раздачи и воспроизведение прерываются — поэтому время ночное.
+
+- Что обновляется: qBittorrent, Radarr, Sonarr, Lidarr, Bazarr, Jellyfin, Plex — список в `command:` сервиса `service_watchtower` (добавить сервис — дописать имя).
+- Что нет: свои сборки из git (HLS-DL, LDAP Manager, Ace Stream, Telegram-прокси) — их пересобирают `make build-*`; остальные готовые образы — вручную `docker compose pull <сервис>`.
+- Не смог скачать (например, lscr.io недоступен) — пишет ошибку в лог и пробует на следующий день, контейнер не трогает: `docker compose logs service_watchtower`.
+- Сам себя не обновляет: `make build-watchtower && make up-watchtower` (версия закреплена в compose; оригинал `containrrr/watchtower` архивирован, образ — его продолжение `nickfedor/watchtower`).
 
 ## Telegram-прокси (tg-ws-proxy)
 

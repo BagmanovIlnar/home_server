@@ -334,6 +334,26 @@ services:
     restart: always
 
   # ============================================================
+  # Watchtower — автообновление готовых образов media-стека и Plex:
+  # ежедневно в 05:00 тянет свежий тег и пересоздаёт контейнер.
+  # Оригинал containrrr/watchtower архивирован — образ его продолжения,
+  # версия закреплена (обновить сам Watchtower: make build-watchtower).
+  # Свои сборки из git не трогает (их обновляют make build-*).
+  # Лог: docker compose logs service_watchtower
+  # ============================================================
+  service_watchtower:
+    image: nickfedor/watchtower:1.25.1
+    container_name: service_watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - TZ=${TZ:-Europe/Moscow}
+      - WATCHTOWER_SCHEDULE=0 0 5 * * *     # ежедневно 05:00 (6 полей: сек мин час день месяц день_недели)
+      - WATCHTOWER_CLEANUP=true              # старый образ удаляется после обновления
+    command: service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin service_plex   # только эти контейнеры
+    restart: always
+
+  # ============================================================
   # Медиасервер
   # ============================================================
   service_plex:
