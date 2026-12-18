@@ -39,6 +39,7 @@ docker-compose.yml
 - **Автосинк ФС ↔ AD (home_sync.sh)** — фоновый цикл в member-контейнере (SYNC_INTERVAL, по умолч. 60с): доменный юзер без каталога → создаётся users/<u> (chown u:domain users, 0700); каталог без юзера в AD → архивируется в users/.deleted/<u>_<ts> (не rm — защита от ложного срабатывания при недоступном DC; гарды wbinfo -P/-u). Работает независимо от способа создания юзера (make user-add / RSAT / samba-tool напрямую)
 - **[homes] защищён** invalid users = root Administrator krbtgt Guest; встроенные учётки не получают шары
 - **Данные отделены от контейнеров** — всё в `folders/`, каталог в `.gitignore`
+- **Самообновление из браузера (hls_dl, LDAP Manager, Ace Stream Proxy)** — CI-релиз на каждый push в main с тегом = короткий sha, новизна = «sha сборки начинается с тега релиза» (docker-сборка без sha — по времени). **Версии semver/ручные теги отвергнуты 18.12.2026**: единственный потребитель релизов — свой сервер, sha информативнее номера, ручной тег = шаг, который забывается, после чего кнопка молчит. Пересмотреть, если сервисами начнут пользоваться другие люди
 
 ## Design Patterns in Use
 - Declarative infrastructure-as-code (docker-compose)
