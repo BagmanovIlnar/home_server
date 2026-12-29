@@ -25,6 +25,7 @@ LDAPM := service_ldap_manager
 SXNG := service_searxng
 PT   := service_portainer
 WT   := service_watchtower
+BRAVE := service_brave
 MEDIA := service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin
 # хвосты после remove-*: dangling-образы старых сборок + build cache
 # (базовые образы типа ubuntu остаются тегированными — их берёт только ручной docker image prune -a)
@@ -32,10 +33,10 @@ PRUNE := docker image prune -f && docker builder prune -f
 
 .DEFAULT_GOAL := help
 .PHONY: help env \
-  up up-dc up-nas up-plex up-media up-tg up-registry up-vaultwarden up-acestream up-metube up-hlsdl up-ldapmanager up-searxng up-portainer up-watchtower \
-  down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-ldapmanager down-searxng down-portainer down-watchtower \
+  up up-dc up-nas up-plex up-media up-tg up-registry up-vaultwarden up-acestream up-metube up-hlsdl up-ldapmanager up-searxng up-portainer up-watchtower up-brave \
+  down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-ldapmanager down-searxng down-portainer down-watchtower down-brave \
   build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-ldapmanager build-searxng build-portainer build-watchtower \
-  remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-ldapmanager remove-searxng remove-portainer remove-watchtower \
+  remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
   logs ps users user-add user-del user-pass folders-link folders-unlink
 
 help: ## показать эту справку
@@ -55,6 +56,8 @@ up-nas: ## запустить только файловый сервер (пот
 	docker compose up -d $(NAS)
 up-portainer: ## запустить Portainer (web-UI для Docker)
 	docker compose up -d $(PT)
+up-brave: ## запустить Brave (браузер на сервере — https://<IP>:3001)
+	docker compose up -d $(BRAVE)
 up-watchtower: ## запустить Watchtower (автообновление образов media-стека и Plex в 05:00)
 	docker compose up -d $(WT)
 up-metube: ## запустить MeTube (загрузка видео с YouTube и др.)
@@ -88,6 +91,8 @@ down-nas: ## остановить файловый сервер
 	docker compose stop $(NAS)
 down-portainer: ## остановить Portainer
 	docker compose stop $(PT)
+down-brave: ## остановить Brave (профиль и вкладки остаются)
+	docker compose stop $(BRAVE)
 down-watchtower: ## остановить Watchtower (автообновление образов)
 	docker compose stop $(WT)
 down-metube: ## остановить MeTube
@@ -115,7 +120,7 @@ down-plex: ## остановить Plex
 
 build: ## собрать кастомные образы (dc, nas, tg) и обновить готовые (pull)
 	docker compose build
-	docker compose pull $(MEDIA) $(PLEX) $(VW) $(REG) $(MT) $(SXNG) $(PT) $(WT)
+	docker compose pull $(MEDIA) $(PLEX) $(VW) $(REG) $(MT) $(SXNG) $(PT) $(WT) $(BRAVE)
 build-dc: ## собрать образ домен-контроллера
 	docker compose build $(DC)
 build-nas: ## собрать образ файлового сервера
@@ -178,7 +183,7 @@ remove: ## !!! удалить ВЕСЬ стек: контейнеры, обра�
 	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить ВЕСЬ стек БЕЗВОЗВРАТНО (контейнеры, образы, volume, данные)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
 	docker compose down --rmi all --volumes --remove-orphans
 	sudo rm -rf folders/samba_addc folders/users folders/share folders/transmission folders/plex_media_server \
-	  folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/searxng folders/portainer
+	  folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/searxng folders/portainer folders/brave
 	mkdir -p folders/samba_addc/etc folders/samba_addc/lib folders/users folders/share \
 	  folders/plex_media_server/library folders/plex_media_server/movies folders/plex_media_server/tvseries \
 	  folders/qbittorrent/config folders/qbittorrent/downloads folders/radarr/config folders/sonarr/config \
@@ -313,6 +318,15 @@ remove-portainer: ## !!! удалить Portainer полностью: конте
 	sudo rm -rf folders/portainer; \
 	mkdir -p folders/portainer; \
 	echo "OK: $(PT) удалён полностью (контейнер, образ, настройки)"
+	@$(PRUNE)
+
+remove-brave: ## !!! удалить Brave полностью: контейнер, образ, профиль браузера (folders/brave: закладки, пароли, сессии)
+	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить $(BRAVE) БЕЗВОЗВРАТНО (контейнер, образ, профиль браузера — закладки, пароли, сессии)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
+	@img=$$(docker compose images -q $(BRAVE) 2>/dev/null); \
+	docker compose rm -sfv $(BRAVE); \
+	if [ -n "$$img" ]; then docker rmi $$img || true; fi; \
+	sudo rm -rf folders/brave; \
+	echo "OK: $(BRAVE) удалён (контейнер, образ, профиль)"
 	@$(PRUNE)
 
 remove-watchtower: ## !!! удалить Watchtower полностью: контейнер + образ (данных нет)

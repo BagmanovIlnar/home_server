@@ -334,6 +334,29 @@ services:
     restart: always
 
   # ============================================================
+  # Brave — браузер на сервере (linuxserver): открывается из браузера
+  # любого устройства — https://<IP>:3001 (сертификат самоподписанный,
+  # браузер предупредит — «Дополнительно → Продолжить»). Входа НЕТ, только
+  # доверенная LAN; включить — раскомментируй пару CUSTOM_USER/PASSWORD.
+  # Профиль (закладки, пароли, сессии) — folders/brave
+  # ============================================================
+  service_brave:
+    image: lscr.io/linuxserver/brave:latest
+    container_name: service_brave
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ:-Europe/Moscow}
+     # - CUSTOM_USER=ilnar      # включить basic-auth (пара CUSTOM_USER+PASSWORD)
+     # - PASSWORD=Str0ng_Pass!
+    volumes:
+      - ./folders/brave:/config
+    ports:
+      - 3001:3001     # web-UI (https, самоподписанный сертификат)
+    shm_size: "1gb"   # браузеру нужен большой общий /dev/shm — с меньшим вкладки падают
+    restart: always
+
+  # ============================================================
   # Watchtower — автообновление готовых образов media-стека и Plex:
   # ежедневно в 05:00 тянет свежий тег и пересоздаёт контейнер.
   # Оригинал containrrr/watchtower архивирован — образ его продолжения,

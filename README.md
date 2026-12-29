@@ -28,6 +28,7 @@
 | `service_searxng` | SearXNG — приватный метапоисковик | 8888 |
 | `service_portainer` | Portainer — web-UI управления Docker | 9443 |
 | `service_watchtower` | Watchtower — автообновление образов media-стека и Plex (ежедневно в 05:00), без web-UI | — |
+| `service_brave` | Brave — браузер на сервере: окно Brave в браузере любого устройства (**https**) | 3001 |
 | ~~service_ftp~~ | Отключён (закомментирован) | — |
 
 ### Как связаны media-сервисы
@@ -361,6 +362,14 @@ Web-UI ([BagmanovIlnar/ldap_manager](https://github.com/BagmanovIlnar/ldap_manag
 - Что нет: свои сборки из git (HLS-DL, LDAP Manager, Ace Stream, Telegram-прокси) — их пересобирают `make build-*`; остальные готовые образы — вручную `docker compose pull <сервис>`.
 - Не смог скачать (например, lscr.io недоступен) — пишет ошибку в лог и пробует на следующий день, контейнер не трогает: `docker compose logs service_watchtower`.
 - Сам себя не обновляет: `make build-watchtower && make up-watchtower` (версия закреплена в compose; оригинал `containrrr/watchtower` архивирован, образ — его продолжение `nickfedor/watchtower`).
+
+## Brave (браузер на сервере)
+
+`lscr.io/linuxserver/brave`, порт `3001` (**https** с самоподписанным сертификатом — браузер предупредит: «Дополнительно → Продолжить»; https обязателен, без него в трансляции нет звука и видео). Открывается из браузера любого устройства — телефон, планшет, приставка: на экране окно Brave с сервера, профиль один на всех.
+
+- Профиль (закладки, пароли, сессии, расширения) — `folders/brave/`, переживает пересоздание контейнера.
+- Входа **нет**: браузер доступен любому в LAN, через него видна вся сеть. Нужен пароль — раскомментируй пару `CUSTOM_USER`/`PASSWORD` в compose и `make up-brave`.
+- Управление: `make up-brave` / `down-brave` / `remove-brave` (удаляет и профиль). Обновление образа — `make build` (Watchtower его не трогает).
 
 ## Telegram-прокси (tg-ws-proxy)
 
