@@ -58,6 +58,7 @@
 - ⚠️ Лишние/мёртвые файлы: Dockerfile+run.sh для plex и transmission не используются (compose берёт linuxserver-образы); старая закомментированная секция в ace-stream Dockerfile
 - ⚠️ Общая шара `home_share` с `guest ok = yes` и масками 0777 — любой в LAN может писать/читать
 - ⚠️ `.idea/` частично в git (в .gitignore только верхоуровневая запись, история коммитила)
+- ⚠️ DNS хоста → роутер (`nameserver 192.168.1.1` в resolv.conf) ЛОМАЕТ все Alpine-контейнеры после пересоздания (radarr/sonarr/lidarr/bazarr/metube/searxng, hls_dl/ldap_manager — GitHub API): Keenetic при выключенном IPv6 отвечает на AAAA REFUSED, а musl из-за этого не резолвит ни одного имени. Держать resolv.conf хоста как есть (stub 127.0.0.53); трекерам хватает `service_dns` (compose)
 
 ## Evolution of Project Decisions
 - 2024+: добавлен Samba AD DC для единой аутентификации Linux/Windows/macOS; файловый сервер стал member домена; локальные юзеры smbpasswd заменены на samba-tool
@@ -71,3 +72,4 @@
 - 2026: DC: пароль Administrator синкается с .env при каждом старте (run.sh фоновая задача + samba-tool setpassword) — «первый вход» после запуска контейнера всегда паролем из .env; README/.env.example: формат логина LDAP Manager (UPN/DN, не голое имя), смена пароля только через .env + рестарт DC
 - 2026: FIX LDAP bind по 389: Samba AD отклоняет simple-bind без TLS («BindSimple: Transport encryption required», LDAP code 8) — run.sh DC вписывает `ldap server require strong auth = No` в [global] smb.conf идемпотентно при каждом старте (provision и existing domain); ldap_manager и hls_dl работают по plaintext-389 без ручных команд
 - 2025: DC в docker: финальный фикс provisioning — cap_add SYS_ADMIN (security.NTACL xattr EPERM), пакет samba-ad-dc (демон вынесен из samba в 26.04), очистка пакетного smb.conf и resolv.conf в run.sh. Вся цепочка проверена локально на samba 4.23.6
+- 2026 (30.12): DNS qBittorrent — `service_dns` (CoreDNS, AAAA → пустой NOERROR, форвард на роутер). Прежние попытки не решали: compose `dns: 8.8.8.8`/`192.168.1.1` и правка resolv.conf хоста — провайдер перехватывает :53, а DNS роутера musl не переваривает (Keenetic REFUSED на AAAA). Смена образа qBittorrent на glibc отпала (hotio — тоже Alpine, официального образа на Hub нет). Команда `ip ipv6` на Keenetic пользователя не существует

@@ -92,15 +92,36 @@ services:
   # и видят друг друга по именам сервисов (напр. service_qbittorrent:8080).
   # Пути /downloads и /media ОДИНАКОВЫ во всех контейнерах —
   # это связь qBittorrent <-> *arr <-> Jellyfin без Remote Path Mapping.
+  # Исключение — qBittorrent: он ещё и в network_service, чтобы достать service_dns.
   # ============================================================
+
+  # DNS для Alpine-контейнеров (libc musl). Keenetic при выключенном IPv6 отвечает на
+  # AAAA-запросы ошибкой REFUSED, и musl из-за этого считает имя неразрешённым — у
+  # qBittorrent «Host not found» у всех трекеров. service_dns на AAAA отвечает пустым
+  # NOERROR, остальное пересылает роутеру (его DNS идёт через туннель, мимо провайдера).
+  # Конфиг — services/dns/Corefile. Ничего настраивать не нужно.
+  service_dns:
+    image: coredns/coredns:1.15.0
+    container_name: service_dns
+    volumes:
+      - ./services/dns/Corefile:/Corefile:ro
+    networks:
+      network_service:
+        ipv4_address: 172.28.0.54   # статика рядом с DC (.53) — на неё ссылаются dns: других сервисов
+    restart: always
+
   service_qbittorrent:        # торрент-клиент (BitTorrent)
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: service_qbittorrent
+    depends_on:
+      - service_dns
     environment:
       - PUID=1000
       - PGID=1000
       - TZ=${TZ:-Europe/Moscow}
       - WEBUI_PORT=8080
+    dns:
+      - 172.28.0.54             # service_dns: иначе трекеры не резолвятся (см. выше)
     volumes:
       - ./folders/qbittorrent/config:/config
       - ./folders/qbittorrent/downloads:/downloads
@@ -108,6 +129,9 @@ services:
       - 8080:8080
       - 6881:6881
       - 6881:6881/udp
+    networks:
+      - default                 # чтобы *arr видели его по имени service_qbittorrent
+      - network_service         # чтобы достать service_dns
     restart: always
 
   service_radarr:             # фильмы: качает через qBittorrent, раскладывает в /media/movies
@@ -373,7 +397,7 @@ services:
       - TZ=${TZ:-Europe/Moscow}
       - WATCHTOWER_SCHEDULE=0 0 5 * * *     # ежедневно 05:00 (6 полей: сек мин час день месяц день_недели)
       - WATCHTOWER_CLEANUP=true              # старый образ удаляется после обновления
-    command: service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin service_plex   # только эти контейнеры
+    command: service_dns service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin service_plex   # только эти контейнеры
     restart: always
 
   # ============================================================

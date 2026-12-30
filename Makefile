@@ -26,7 +26,7 @@ SXNG := service_searxng
 PT   := service_portainer
 WT   := service_watchtower
 BRAVE := service_brave
-MEDIA := service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin
+MEDIA := service_dns service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin
 # хвосты после remove-*: dangling-образы старых сборок + build cache
 # (базовые образы типа ubuntu остаются тегированными — их берёт только ручной docker image prune -a)
 PRUNE := docker image prune -f && docker builder prune -f

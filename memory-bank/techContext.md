@@ -29,18 +29,19 @@
 - Репозиторий: git; данные: `folders/` (gitignore), секреты: `.env` (gitignore)
 
 ## Technical Constraints
-- Сеть `network_service` = 172.28.0.0/24; DC всегда 172.28.0.53 (на него завязаны dns: и extra_hosts у member'а)
+- Сеть `network_service` = 172.28.0.0/24; DC всегда 172.28.0.53 (на него завязаны dns: и extra_hosts у member'а), service_dns — 172.28.0.54 (на него ссылаются dns: у qBittorrent)
 - Порт 53 хоста — только для DC DNS; порт 445 — только для файлового сервера (у DC не публикуется → GPO/SYSVOL недоступны с Windows)
 - Клиенты домена (Win/Mac/Linux) должны получать DNS = IP сервера (настройка DHCP роутера) — иначе SRV-записи не резолвятся
 - Kerberos требует точного времени: NTP на хосте обязателен (контейнеры наследуют часы хоста)
 - Домен HOME.ARPA / NetBIOS HOME — смена через .env (переделать provisioning: удалить folders/samba_addc/lib)
 - Контейнеры linuxserver: PUID=1000, PGID=1000, TZ=Europe/Moscow
 - qBittorrent: временный пароль в логе контейнера при первом старте (сменить)
-- DNS контейнеров: при `127.0.0.53` в `/etc/resolv.conf` хоста (systemd-resolved stub) Docker подставляет контейнерам `8.8.8.8` напрямую — из сети провайдера тот не резолвит трекеры («Host not found (non-authoritative)»); лечится на хосте: `nameserver 192.168.1.1` (роутер с XKeen → VLESS резолвит всё) + рестарт контейнеров. `1.1.1.1` из этой сети не отвечает вообще (дефолт `AD_DNS_FORWARDER=1.1.1.1` здесь не годится)
+- DNS контейнеров: при `127.0.0.53` в `/etc/resolv.conf` хоста (systemd-resolved stub) Docker подставляет контейнерам `8.8.8.8` напрямую — из сети провайдера тот не резолвит трекеры («Host not found (non-authoritative)»). DNS роутера контейнерам напрямую тоже не годится: Keenetic при выключенном IPv6 отвечает на AAAA `REFUSED`, а musl (все Alpine-образы) из-за одного отказного ответа считает имя неразрешённым целиком (glibc — нет). Поэтому `service_dns` (CoreDNS 172.28.0.54, `services/dns/Corefile`): AAAA → пустой NOERROR, остальное → роутер 192.168.1.1; qBittorrent использует его через `dns:`. DNS хоста оставлять как есть. `1.1.1.1` из этой сети не отвечает вообще (дефолт `AD_DNS_FORWARDER=1.1.1.1` здесь не годится)
 - Windows Home не входит в домен; Plex/Jellyfin/qBittorrent/*arr не поддерживают AD/LDAP
 
 ## Dependencies
 - linuxserver/qbittorrent|radarr|sonarr|lidarr|jellyfin:latest (docker hub lscr.io)
+- coredns/coredns:1.15.0 (service_dns — DNS-форвардер для musl-контейнеров)
 - linuxserver/plex:latest (docker hub lscr.io)
 - ubuntu:26.04 LTS (база для custom-сборок; обновлено с 22.04; проверено: samba-ad-provision, init.d smbd/winbind, rpc server port — всё на месте)
 - vstavrinov/acestream-engine (для отключённого ace-stream; образ сейчас не собирается — отсутствуют файлы контекста)

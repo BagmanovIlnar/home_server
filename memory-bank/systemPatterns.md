@@ -21,11 +21,12 @@ docker-compose.yml
 ├── service_hls_dl         ← загрузчик видео (сборка из github), порт 8087; сеть: network_service (ради LDAP к DC); вход доменными учётками (AUTH_MODE=ad, LDAP-bind user@realm), загрузки folders/hls_dl/{downloads,data}
 ├── service_ldap_manager   ← web-менеджер каталога AD (сборка из github), порт 8088; без состояния (без томов); вход = pass-through bind к DC; сеть: network_service (ради LDAP к DC)
 ├── service_brave           ← браузер на сервере (linuxserver/brave, готовый образ), порт 3001 (https); default-сеть compose; профиль folders/brave; без входа (доверенная LAN)
+├── service_dns           ← CoreDNS (готовый образ, services/dns/Corefile): AAAA → пусто, остальное → роутер; network_service 172.28.0.54; нужен qBittorrent (musl не переваривает REFUSED на AAAA от Keenetic)
 ├── #service_ace_stream    (ЗАКОММЕНТИРОВАН)
 └── #service_ftp           (ЗАКОММЕНТИРОВАН)
 ```
 
-Сеть: `network_service` (subnet 172.28.0.0/24, DC — 172.28.0.53). Media-стек/Plex вне этой сети (default-сеть compose). Исключения — service_hls_dl и service_ldap_manager: тоже в network_service (не-samba сервисы с интеграцией AD).
+Сеть: `network_service` (subnet 172.28.0.0/24, DC — 172.28.0.53). Media-стек/Plex вне этой сети (default-сеть compose). Исключения — service_hls_dl и service_ldap_manager: тоже в network_service (не-samba сервисы с интеграцией AD); service_dns — только в network_service (172.28.0.54); service_qbittorrent — в обеих сетях (default — чтобы *arr видели его по имени, network_service — ради service_dns).
 
 ## Key Technical Decisions
 - **Active Directory на Samba AD DC** в отдельном контейнере + файловый сервер как member (security=ads + winbind + idmap rid 10000-999999). Домен HOME.ARPA (RFC 8375), NetBIOS HOME, DC dc1 — всё переопределяется в `.env`
