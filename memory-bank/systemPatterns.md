@@ -21,7 +21,7 @@ docker-compose.yml
 ├── service_hls_dl         ← загрузчик видео (сборка из github), порт 8087; сеть: network_service (ради LDAP к DC); вход доменными учётками (AUTH_MODE=ad, LDAP-bind user@realm), загрузки folders/hls_dl/{downloads,data}
 ├── service_ldap_manager   ← web-менеджер каталога AD (сборка из github), порт 8088; без состояния (без томов); вход = pass-through bind к DC; сеть: network_service (ради LDAP к DC)
 ├── service_brave           ← браузер на сервере (linuxserver/brave, готовый образ), порт 3001 (https); default-сеть compose; профиль folders/brave; без входа (доверенная LAN)
-├── service_dns           ← CoreDNS (готовый образ, services/dns/Corefile): AAAA → пусто, остальное → роутер; network_service 172.28.0.54; нужен qBittorrent (musl не переваривает REFUSED на AAAA от Keenetic)
+├── service_dns           ← CoreDNS (готовый образ, services/dns/Corefile): AAAA → пусто, остальное → роутер; network_service 172.28.0.54; нужен qBittorrent (musl не переваривает REFUSED на пустые AAAA от DNS-прокси Keenetic)
 ├── #service_ace_stream    (ЗАКОММЕНТИРОВАН)
 └── #service_ftp           (ЗАКОММЕНТИРОВАН)
 ```

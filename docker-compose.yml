@@ -95,9 +95,10 @@ services:
   # Исключение — qBittorrent: он ещё и в network_service, чтобы достать service_dns.
   # ============================================================
 
-  # DNS для Alpine-контейнеров (libc musl). Keenetic при выключенном IPv6 отвечает на
-  # AAAA-запросы ошибкой REFUSED, и musl из-за этого считает имя неразрешённым — у
-  # qBittorrent «Host not found» у всех трекеров. service_dns на AAAA отвечает пустым
+  # DNS для Alpine-контейнеров (libc musl). DNS-прокси Keenetic (его upstream — XRay/XKeen,
+  # порт 1053) отвечает REFUSED на любой пустой ответ upstream'а, в т.ч. на AAAA для имён
+  # без IPv6-адреса (большинство сайтов), а musl из-за этого считает имя неразрешённым:
+  # у qBittorrent было «Host not found» у всех трекеров. service_dns на AAAA отвечает пустым
   # NOERROR, остальное пересылает роутеру (его DNS идёт через туннель, мимо провайдера).
   # Конфиг — services/dns/Corefile. Ничего настраивать не нужно.
   service_dns:
