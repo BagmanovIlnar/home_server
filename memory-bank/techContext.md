@@ -36,6 +36,7 @@
 - Домен HOME.ARPA / NetBIOS HOME — смена через .env (переделать provisioning: удалить folders/samba_addc/lib)
 - Контейнеры linuxserver: PUID=1000, PGID=1000, TZ=Europe/Moscow
 - qBittorrent: временный пароль в логе контейнера при первом старте (сменить)
+- DNS контейнеров: при `127.0.0.53` в `/etc/resolv.conf` хоста (systemd-resolved stub) Docker подставляет контейнерам `8.8.8.8` напрямую — из сети провайдера тот не резолвит трекеры («Host not found (non-authoritative)»); лечится на хосте: `nameserver 192.168.1.1` (роутер с XKeen → VLESS резолвит всё) + рестарт контейнеров. `1.1.1.1` из этой сети не отвечает вообще (дефолт `AD_DNS_FORWARDER=1.1.1.1` здесь не годится)
 - Windows Home не входит в домен; Plex/Jellyfin/qBittorrent/*arr не поддерживают AD/LDAP
 
 ## Dependencies
