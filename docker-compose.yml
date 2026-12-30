@@ -302,6 +302,8 @@ services:
       - AUTH_DB_FILE=/data/users.sql
     networks:
       network_service:  # только ради AD DC; интернет идёт обычным маршрутом
+    dns:
+      - 172.28.0.54             # service_dns: musl-бинарник из релиза (ставится кнопкой «Обновить») падает на REFUSED/SERVFAIL AAAA роутера — «GitHub недоступен»
     volumes:
       - ./folders/hls_dl/downloads:/app/downloads
       - ./folders/hls_dl/data:/data   # база: журнал источников, настройки
