@@ -38,6 +38,7 @@ PRUNE := docker image prune -f && docker builder prune -f
   down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-torrent down-ldapmanager down-searxng down-portainer down-watchtower down-brave \
   build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-torrent build-ldapmanager build-searxng build-portainer build-watchtower \
   remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-torrent remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
+  prune \
   logs ps users user-add user-del user-pass folders-link folders-unlink
 
 help: ## показать эту справку
@@ -353,6 +354,12 @@ remove-watchtower: ## !!! удалить Watchtower полностью: конт
 	if [ -n "$$img" ]; then docker rmi $$img || true; fi; \
 	echo "OK: $(WT) удалён (контейнер, образ)"
 	@$(PRUNE)
+
+# ---------- ЧИСТКА (данные и кэш сборки остаются) ----------
+
+prune: ## убрать мусор от пересборок: старые образы без тега и остановленные контейнеры. Кэш сборки (cargo registry/target) НЕ трогаем — он и даёт «~1 мин вместо ~8»
+	@docker image prune -f
+	@docker container prune -f
 
 # ---------- СТАТУС / ЛОГИ ----------
 
