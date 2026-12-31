@@ -211,6 +211,60 @@ services:
     restart: always
 
   # ============================================================
+  # Torrent Service — веб-клиент торрентов на librqbit, совместим с API qBittorrent
+  # (radarr/sonarr/lidarr подключаются как к qBittorrent). Вход через домен AD.
+  # Сборка из github (BagmanovIlnar/TorrentService, ветка main).
+  # Порты 8280/6882: 8080/6881 заняты qBittorrent.
+  # DNS = service_dns (172.28.0.54): после «Обновить» из браузера бинарник — статический musl
+  # (CI-ассет), а musl падает на REFUSED/SERVFAIL AAAA роутера: трекеры «Host not found»,
+  # «GitHub недоступен». Как у qBittorrent и hls_dl.
+  # ============================================================
+  service_torrent_service:
+    restart: always
+    container_name: service_torrent_service
+    build:
+      context: https://github.com/BagmanovIlnar/TorrentService.git
+      args:
+        CARGO_FEATURES: "sso"     # Kerberos SSO (libgssapi); keytab — folders/torrent_service/keytab
+    environment:
+      - TZ=${TZ:-Europe/Moscow}
+      - PORT=8280
+      - BT_PORT=${TORRENT_BT_PORT:-6882}
+      - DOWNLOADS_DIR=/downloads
+      - PERSIST_DIR=/state
+      - AUTH_MODE=ad
+      - AD_URL=ldap://service_samba_addc:389
+      - AD_DOMAIN=${AD_REALM:-HOME.ARPA}
+      - ADMINS=${ADMINS:-}
+      - SECRET=${SECRET:?Set SECRET in .env (openssl rand -hex 32)}
+      - SSO_ENABLED=${SSO_ENABLED:-true}
+      - SSO_SPN=${SSO_SPN:-}
+      - KRB5_KTNAME=FILE:/keytab/torrent.keytab
+      - SEED_RATIO_LIMIT=${SEED_RATIO_LIMIT:-0}
+      - SEED_TIME_MINUTES=${SEED_TIME_MINUTES:-0}
+      - PROXY_URL=${PROXY_URL:-}
+      - DHT_DISABLED=${DHT_DISABLED:-false}
+      - LSD_DISABLED=${LSD_DISABLED:-false}
+    depends_on:
+      service_samba_addc:
+        condition: service_healthy
+      service_dns:
+        condition: service_started
+    dns:
+      - 172.28.0.54             # service_dns: musl-бинарник после «Обновить» иначе теряет DNS (см. выше)
+    networks:
+      default:                  # чтобы *arr видели хост service_torrent_service
+      network_service:          # DC + service_dns
+    ports:
+      - "${TORRENT_HTTP_PORT:-8280}:8280"
+      - "${TORRENT_BT_PORT:-6882}:6882"
+      - "${TORRENT_BT_PORT:-6882}:6882/udp"
+    volumes:
+      - ./folders/torrent_service/downloads:/downloads
+      - ./folders/torrent_service/state:/state
+      - ./folders/torrent_service/keytab:/keytab:ro
+
+  # ============================================================
   # Telegram MTProto-прокси (WebSocket) — доступ к Telegram из LAN
   # Сборка из git-репозитория (пин тега). Ссылка для клиентов — в логах:
   #   docker compose logs service_tg_ws_proxy | grep 'tg://proxy'

@@ -21,6 +21,7 @@ ACE  := service_acestream
 ACEALL := $(ACE) service_acestream_proxy
 MT   := service_metube
 HLS  := service_hls_dl
+TS   := service_torrent_service
 LDAPM := service_ldap_manager
 SXNG := service_searxng
 PT   := service_portainer
@@ -33,10 +34,10 @@ PRUNE := docker image prune -f && docker builder prune -f
 
 .DEFAULT_GOAL := help
 .PHONY: help env \
-  up up-dc up-nas up-plex up-media up-tg up-registry up-vaultwarden up-acestream up-metube up-hlsdl up-ldapmanager up-searxng up-portainer up-watchtower up-brave \
-  down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-ldapmanager down-searxng down-portainer down-watchtower down-brave \
-  build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-ldapmanager build-searxng build-portainer build-watchtower \
-  remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
+  up up-dc up-nas up-plex up-media up-tg up-registry up-vaultwarden up-acestream up-metube up-hlsdl up-torrent up-ldapmanager up-searxng up-portainer up-watchtower up-brave \
+  down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-torrent down-ldapmanager down-searxng down-portainer down-watchtower down-brave \
+  build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-torrent build-ldapmanager build-searxng build-portainer build-watchtower \
+  remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-torrent remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
   logs ps users user-add user-del user-pass folders-link folders-unlink
 
 help: ## показать эту справку
@@ -64,6 +65,8 @@ up-metube: ## запустить MeTube (загрузка видео с YouTube 
 	docker compose up -d $(MT)
 up-hlsdl: ## запустить HLS-DL — загрузчик видео с входом через домен (первый запуск — сборка ~5 мин)
 	docker compose up -d $(HLS)
+up-torrent: ## запустить Torrent Service — торрент-клиент с входом через домен (первый запуск — сборка ~8 мин)
+	docker compose up -d $(TS)
 up-ldapmanager: ## запустить LDAP Manager — web-менеджер каталога AD (первый запуск — сборка ~5 мин)
 	docker compose up -d $(LDAPM)
 up-searxng: ## запустить SearXNG (приватный поиск)
@@ -99,6 +102,8 @@ down-metube: ## остановить MeTube
 	docker compose stop $(MT)
 down-hlsdl: ## остановить HLS-DL
 	docker compose stop $(HLS)
+down-torrent: ## остановить Torrent Service
+	docker compose stop $(TS)
 down-ldapmanager: ## остановить LDAP Manager
 	docker compose stop $(LDAPM)
 down-searxng: ## остановить SearXNG
@@ -135,6 +140,8 @@ build-metube: ## скачать/обновить образ MeTube
 	docker compose pull $(MT)
 build-hlsdl: ## пересобрать образ HLS-DL из github
 	docker compose build $(HLS)
+build-torrent: ## пересобрать образ Torrent Service из github
+	docker compose build $(TS)
 build-ldapmanager: ## пересобрать образ LDAP Manager из github
 	docker compose build $(LDAPM)
 build-searxng: ## скачать/обновить образ SearXNG
@@ -183,12 +190,12 @@ remove: ## !!! удалить ВЕСЬ стек: контейнеры, обра�
 	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить ВЕСЬ стек БЕЗВОЗВРАТНО (контейнеры, образы, volume, данные)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
 	docker compose down --rmi all --volumes --remove-orphans
 	sudo rm -rf folders/samba_addc folders/users folders/share folders/transmission folders/plex_media_server \
-	  folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/searxng folders/portainer folders/brave
+	  folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/torrent_service folders/searxng folders/portainer folders/brave
 	mkdir -p folders/samba_addc/etc folders/samba_addc/lib folders/users folders/share \
 	  folders/plex_media_server/library folders/plex_media_server/movies folders/plex_media_server/tvseries \
 	  folders/qbittorrent/config folders/qbittorrent/downloads folders/radarr/config folders/sonarr/config \
 	  folders/lidarr/config folders/bazarr/config folders/jellyfin/config folders/media/movies folders/media/tv folders/media/music folders/media/youtube \
-	  folders/registry folders/vaultwarden/config folders/acestream folders/hls_dl/downloads folders/hls_dl/data folders/searxng folders/portainer
+	  folders/registry folders/vaultwarden/config folders/acestream folders/hls_dl/downloads folders/hls_dl/data folders/torrent_service/downloads folders/torrent_service/state folders/torrent_service/keytab folders/searxng folders/portainer
 	@$(PRUNE)
 	@echo "OK: стек удалён полностью (контейнеры, образы, volume, сеть, данные, build cache)"
 
@@ -291,6 +298,16 @@ remove-hlsdl: ## !!! удалить HLS-DL полностью: контейне�
 	sudo rm -rf folders/hls_dl; \
 	mkdir -p folders/hls_dl/downloads folders/hls_dl/data; \
 	echo "OK: $(HLS) удалён полностью (контейнер, образ, загрузки)"
+	@$(PRUNE)
+
+remove-torrent: ## !!! удалить Torrent Service полностью: контейнер, образ, ВСЕ загрузки и состояние (folders/torrent_service)
+	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить $(TS) БЕЗВОЗВРАТНО (контейнер, образ, ВСЕ загрузки и state в folders/torrent_service)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
+	@img=$$(docker compose images -q $(TS) 2>/dev/null); \
+	docker compose rm -sfv $(TS); \
+	if [ -n "$$img" ]; then docker rmi $$img || true; fi; \
+	sudo rm -rf folders/torrent_service; \
+	mkdir -p folders/torrent_service/downloads folders/torrent_service/state folders/torrent_service/keytab; \
+	echo "OK: $(TS) удалён полностью (контейнер, образ, загрузки, state)"
 	@$(PRUNE)
 
 remove-ldapmanager: ## !!! удалить LDAP Manager полностью: контейнер + образ (данных нет — сервис без состояния)
