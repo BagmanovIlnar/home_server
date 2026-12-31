@@ -82,8 +82,8 @@ services:
     volumes:
       - ./folders/users:/var/home-service/users
       - ./folders/share:/var/home-service/share
-      # Шары [hls] и [torrent]: те же каталоги хоста, что у сервисов загрузки — файлы НЕ переносятся,
-      # hls_dl/torrent продолжают писать туда же. Секции — services/samba_folder/config/smb_hls.conf, smb_torrent.conf
+      # Шары [hls], [torrent], [torrent_shared]: те же каталоги хоста, что у сервисов загрузки — файлы НЕ
+      # переносятся, hls_dl/torrent продолжают писать туда же. Секции — services/samba_folder/config/smb_hls.conf, smb_torrent.conf
       - ./folders/hls_dl/downloads:/var/home-service/hls
       - ./folders/torrent_service/downloads:/var/home-service/torrent
       - ./services/samba_folder/config:/etc/samba/smb.conf.d
