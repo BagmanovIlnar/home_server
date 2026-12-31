@@ -4,7 +4,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 COPY run.sh /run.sh
 COPY home_sync.sh /home_sync.sh
-COPY torrent_view.sh /torrent_view.sh   # корень шары [torrent]: downloads/ + shared/ (см. config/smb_torrent.conf)
+COPY torrent_view.sh /torrent_view.sh
+# корень шары [torrent] (downloads/ + shared/) собирает torrent_view.sh — см. config/smb_torrent.conf
 
 RUN echo "samba" && apt-get update \
     && apt-get upgrade -y \
