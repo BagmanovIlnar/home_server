@@ -238,6 +238,7 @@ services:
       - PUID=1000
       - PGID=1000
       - QBT_COPY_FROM=/qbittorrent   # импорт: данных нет в загрузках — копируются отсюда
+      - RUST_LOG=info,librqbit_dht::dht=error   # провайдер режет BitTorrent-UDP (DHT, udp-трекеры): не спамить WARN каждые 1–2 мин
       - AD_URL=ldap://service_samba_addc:389
       - AD_DOMAIN=${AD_REALM:-HOME.ARPA}
       - ADMINS=${ADMINS:-}
