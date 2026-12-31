@@ -353,7 +353,7 @@ Web-UI ([BagmanovIlnar/ldap_manager](https://github.com/BagmanovIlnar/ldap_manag
 
 Web-UI ([BagmanovIlnar/TorrentService](https://github.com/BagmanovIlnar/TorrentService), движок librqbit), порт `8280`, peer-порт `6882` (8080/6881 заняты qBittorrent). Говорит по API qBittorrent v2 — в Radarr/Sonarr/Lidarr подключается как Download Client (host `service_torrent_service`, port 8280). Вход — доменной учёткой (LDAP-bind к `service_samba_addc:389`, `AUTH_MODE=ad`); админы — `ADMINS` в `.env`. Загрузки — `folders/torrent_service/downloads` (отдельно от `/downloads` qBittorrent; чтобы *arr импортировали, смонтируй этот каталог в *arr тем же путём). Подробности, Kerberos SSO (keytab в `folders/torrent_service/keytab`) — в README репозитория.
 
-Сборка прямо из github (как HLS-DL и LDAP Manager), в репозитории home_server исходников нет. Запуск: `make up-torrent` (первая сборка ~8 мин), в `.env` обязателен `SECRET` (`openssl rand -hex 32`).
+Сборка прямо из github (как HLS-DL и LDAP Manager), в репозитории home_server исходников нет. Запуск: `make up-torrent` (первая сборка ~8 мин). Ничего в `.env` задавать не обязательно: вход — доменом, ключ сессий сервис генерирует сам и хранит в `folders/torrent_service/state`; при желании `ADMINS=<доменные логины через запятую>`.
 
 **DNS = `service_dns` (172.28.0.54), как у qBittorrent и HLS-DL.** Образ собирается на glibc, но кнопка «Обновить» в вебе подменяет бинарник статическим musl-ассетом CI, а musl целиком падает на REFUSED/SERVFAIL AAAA роутера — без этого трекеры «Host not found», обновление «GitHub недоступен». Сервис в обеих сетях: `default` (чтобы *arr видели его по имени) и `network_service` (DC + service_dns).
 
