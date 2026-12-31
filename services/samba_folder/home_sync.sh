@@ -29,6 +29,12 @@ while :; do
                 echo "[home_sync] created home for $u"
             fi
         fi
+        # в доме есть ссылки torrents/hls на загрузки сервисов (home_view.sh): preexec подливает права
+        # пользователю только при подключении — здесь дочищаем новое, что сервисы создали, пока шара смонтирована
+        if [ -L "$home/torrents" ] || [ -L "$home/hls" ]; then
+            uid=$(id -u "$u" 2>/dev/null) && [ -n "$uid" ] &&
+                setfacl -R -m "u:$uid:rwX,d:u:$uid:rwX" "$home/torrents/" "$home/hls/" 2>/dev/null
+        fi
     done < <(wbinfo -u)
 
     # 2) каталоги без пользователя в AD -> архивировать в .deleted

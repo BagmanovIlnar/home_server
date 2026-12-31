@@ -10,7 +10,7 @@ docker-compose.yml
 │     состояние: folders/samba_addc/{etc,lib} (персистентно; при первом старте — provisioning домена)
 ├── service_samba_folder    ← member домена (security=ads, winbind, idmap rid), порт 445
 │     join при каждом старте (net ads join --no-dns-updates)
-│   ├── folders/users   -> /var/home-service/users   ([homes] доменных юзеров)
+│   ├── folders/users   -> /var/home-service/users   ([homes] доменных юзеров; внутри — симлинки torrents/ и hls/ на их загрузки, home_view.sh + ACL)
 │   ├── folders/share   -> /var/home-service/share   (общая шара home_share)
 │   ├── folders/hls_dl/downloads -> /var/home-service/hls     (шара [hls], force user = root — hls_dl пишет от root)
 │   ├── folders/torrent_service/downloads -> /var/home-service/torrent (шара [torrent] = виртуальный корень /var/home-service/torrent-view/%U с симлинками downloads -> torrent/%U/downloads, shared -> torrent/shared; собирает torrent_view.sh из root preexec; wide links = Yes + unix extensions = No в run.sh; force user = ubuntu = uid 1000 = PUID сервиса)
