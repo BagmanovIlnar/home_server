@@ -59,6 +59,9 @@ for fileName in /etc/samba/smb.conf.d/*; do
     fi
 done
 
+# force user = ubuntu в шаре [torrent] рассчитан на uid 1000 (PUID сервисов загрузки) — проверяем
+[ "$(id -u ubuntu 2>/dev/null)" = 1000 ] || echo ">>> [samba_folder] WARNING: uid ubuntu != 1000 — шара [torrent] будет работать криво (smb_torrent.conf)"
+
 # --- Ввод в домен (при пересоздании контейнера выполняется заново, это штатно) ---
 if net ads testjoin >/dev/null 2>&1; then
     echo ">>> [samba_folder] Already joined to ${REALM}"

@@ -12,6 +12,8 @@ docker-compose.yml
 │     join при каждом старте (net ads join --no-dns-updates)
 │   ├── folders/users   -> /var/home-service/users   ([homes] доменных юзеров)
 │   ├── folders/share   -> /var/home-service/share   (общая шара home_share)
+│   ├── folders/hls_dl/downloads -> /var/home-service/hls     (шара [hls], force user = root — hls_dl пишет от root)
+│   ├── folders/torrent_service/downloads -> /var/home-service/torrent (шара [torrent], force user = ubuntu = uid 1000 = PUID сервиса)
 │   └── services/samba_folder/config -> /etc/samba/smb.conf.d (секции шар)
 ├── media-стек (все в default-сети compose, связаны томами):
 │     service_qbittorrent (8080 web UI, 6881 peer) → /downloads

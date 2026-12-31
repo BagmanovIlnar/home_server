@@ -9,7 +9,7 @@
 | Сервис | Назначение | Порты |
 |---|---|---|
 | `service_samba_addc` | Samba AD DC: DNS, Kerberos, LDAP, пользователи | 53, 88, 135, 389, 464, 636, 3268, 3269, 49152 |
-| `service_samba_folder` | Файлы: шара `home_share` + домашние каталоги `[homes]` | 445 |
+| `service_samba_folder` | Файлы: шара `home_share`, домашние каталоги `[homes]`, шары загрузок `[hls]` и `[torrent]` | 445 |
 | `service_qbittorrent` | Торрент-клиент (BitTorrent), web-UI | 8080, 6881 |
 | `service_torrent_service` | Torrent Service — торрент-клиент на librqbit с API qBittorrent (для *arr), **вход через домен AD**; DNS через `service_dns` | 8280, 6882 |
 | `service_dns` | DNS-форвардер для qBittorrent (Alpine/musl не дружит с отказами роутера на AAAA): AAAA → пусто, остальное — роутеру. Настроек не требует | — |
@@ -99,6 +99,7 @@ make ps / logs
 ⚠️ После `make remove-plex` сервер придётся заново привязать к plex.tv (Настройки → Удалённый доступ; при необходимости раскомментировать `PLEX_CLAIM` в docker-compose.yml с новым кодом с plex.tv/claim) и пересобрать библиотеки. Удалённый доступ извне LAN требует проброса порта 32400 на роутере.
 
 Доступ к персональной шаре: `\\<IP-сервера>\ivan`, логин `HOME\ivan`.
+Загрузки сервисов — те же файлы, что видят сами сервисы, ничего никуда не копируется: `\\<IP-сервера>\hls` = `folders/hls_dl/downloads` (каталоги по логинам hls_dl, кэш `.preview` скрыт) и `\\<IP-сервера>\torrent` = `folders/torrent_service/downloads` (`<категория>/<торрент>/`, одна шара на всех — на диске у сервиса нет пользовательских папок, «общая раздача» — это подписчики в его state). Обе шары — для всех доменных пользователей, чтение/запись/удаление; внутри самба работает от uid сервиса (hls_dl — root, torrent — 1000), поэтому удалённое из шары пропадает и для сервиса, и наоборот. После `make remove-hlsdl` / `remove-torrent` перезапусти NAS (`make up-nas`) — шара будет держать старый пустой каталог.
 Смена пароля Administrator: правь `AD_ADMIN_PASSWORD` в `.env` и рестартни DC (`docker compose restart service_samba_addc`) — при старте пароль синхронизируется с доменом автоматически.
 
 ## Настройка media-стека (разовая, после первого `make up`)
@@ -282,6 +283,8 @@ Basic-авторизация (если в LAN есть посторонние): 
 
 ## HLS-DL (загрузчик видео с входом через домен)
 
+Файлы также доступны по SMB: `\\<IP-сервера>\hls` (каталоги по логинам пользователей hls_dl).
+
 Web-UI ([BagmanovIlnar/hls_dl](https://github.com/BagmanovIlnar/hls_dl), сборка из github), порт `8087`. Качает HLS/m3u8-потоки, видео с сайтов со «сложными» плеерами (headless chromium выуживает прямые ссылки) и YouTube (yt-dlp). Внутри — файловый менеджер (файлы в «Загрузках» — постранично, 60 плиток на страницу; у видео плитка — кадр из середины файла, свой для каждого), загрузка файлов и WebDAV (`http://<IP>:8087/dav/`).
 
 **Вход — доменной учёткой:** `AUTH_MODE=ad`, сервер делает LDAP-bind к `service_samba_addc:389`. Логин — в любом виде, как и в LDAP Manager: просто `ivan`, UPN `ivan@home.arpa`, `HOME\ivan` или полный DN `CN=ivan,CN=Users,DC=home,DC=arpa` (голому имени сервис сам добавляет `@HOME.ARPA`); пароль доменный, регистр важен. При ошибке форма показывает одно «Неверный логин или пароль» и на неверный пароль, и на неверный вид логина. Кэш успешной проверки ~10 минут, дальше сессия на неделю. В этом режиме админ-панели «Пользователи» нет — состав юзеров задаёт AD; **администраторы — члены группы «Domain Admins»** (env `ADMIN_GROUP`): видят все загрузки, Настройки и «Обновление». Каждому остальному доменному юзеру при входе создаётся свой каталог `downloads/<логин>` (для DN — по значению CN), чужие не видны. Состав группы читается при входе и кэшируется те же ~10 минут: добавил пользователя в группу — перезайди.
@@ -353,7 +356,7 @@ Web-UI ([BagmanovIlnar/ldap_manager](https://github.com/BagmanovIlnar/ldap_manag
 
 Web-UI ([BagmanovIlnar/TorrentService](https://github.com/BagmanovIlnar/TorrentService), движок librqbit), порт `8280`, peer-порт `6882` (8080/6881 заняты qBittorrent). Говорит по API qBittorrent v2 — в Radarr/Sonarr/Lidarr подключается как Download Client (host `service_torrent_service`, port 8280). Вход — доменной учёткой (LDAP-bind к `service_samba_addc:389`, `AUTH_MODE=ad`); админы — `ADMINS` в `.env`. Загрузки — `folders/torrent_service/downloads` (отдельно от `/downloads` qBittorrent; чтобы *arr импортировали, смонтируй этот каталог в *arr тем же путём). Подробности, Kerberos SSO (keytab в `folders/torrent_service/keytab`) — в README репозитория.
 
-Сборка прямо из github (как HLS-DL и LDAP Manager), в репозитории home_server исходников нет. Запуск: `make up-torrent` (первая сборка ~8 мин). Ничего в `.env` задавать не обязательно: вход — доменом, ключ сессий сервис генерирует сам и хранит в `folders/torrent_service/state`; при желании `ADMINS=<доменные логины через запятую>`.
+Файлы также доступны по SMB: `\\<IP-сервера>\torrent` (`<категория>/<торрент>/`, одна шара на всех — см. «Управление и пользователи»). Сборка прямо из github (как HLS-DL и LDAP Manager), в репозитории home_server исходников нет. Запуск: `make up-torrent` (первая сборка ~8 мин). Ничего в `.env` задавать не обязательно: вход — доменом, ключ сессий сервис генерирует сам и хранит в `folders/torrent_service/state`; при желании `ADMINS=<доменные логины через запятую>`.
 
 **DNS = `service_dns` (172.28.0.54), как у qBittorrent и HLS-DL.** Образ собирается на glibc, но кнопка «Обновить» в вебе подменяет бинарник статическим musl-ассетом CI, а musl целиком падает на REFUSED/SERVFAIL AAAA роутера — без этого трекеры «Host not found», обновление «GitHub недоступен». Сервис в обеих сетях: `default` (чтобы *arr видели его по имени) и `network_service` (DC + service_dns).
 
