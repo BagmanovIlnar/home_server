@@ -51,6 +51,9 @@ cat > /etc/samba/smb.conf <<EOF
 
     template shell = /bin/bash
     template homedir = /var/home-service/users/%U
+
+    # шара [torrent]: симлинки downloads/shared ведут вне корня шары (склейка виртуального корня сервиса)
+    unix extensions = No
 EOF
 
 for fileName in /etc/samba/smb.conf.d/*; do
