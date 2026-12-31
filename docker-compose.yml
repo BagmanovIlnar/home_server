@@ -234,6 +234,10 @@ services:
       - DOWNLOADS_DIR=/downloads
       - PERSIST_DIR=/state
       - AUTH_MODE=ad
+      # тот же uid/gid, что у остального стека (файлы принадлежат 1000 — Samba, *arr)
+      - PUID=1000
+      - PGID=1000
+      - QBT_COPY_FROM=/qbittorrent   # импорт: данных нет в загрузках — копируются отсюда
       - AD_URL=ldap://service_samba_addc:389
       - AD_DOMAIN=${AD_REALM:-HOME.ARPA}
       - ADMINS=${ADMINS:-}
@@ -262,6 +266,8 @@ services:
       - "${TORRENT_BT_PORT:-6882}:6882/udp"
     volumes:
       - ./folders/torrent_service/downloads:/downloads
+      # папка qBittorrent (read-only): импорт копирует из неё данные, которых нет в загрузках (QBT_COPY_FROM)
+      - ./folders/qbittorrent/downloads:/qbittorrent:ro
       - ./folders/torrent_service/state:/state
       - ./folders/torrent_service/keytab:/keytab:ro
 
