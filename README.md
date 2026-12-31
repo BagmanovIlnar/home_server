@@ -357,6 +357,14 @@ Web-UI ([BagmanovIlnar/TorrentService](https://github.com/BagmanovIlnar/TorrentS
 
 **DNS = `service_dns` (172.28.0.54), как у qBittorrent и HLS-DL.** Образ собирается на glibc, но кнопка «Обновить» в вебе подменяет бинарник статическим musl-ассетом CI, а musl целиком падает на REFUSED/SERVFAIL AAAA роутера — без этого трекеры «Host not found», обновление «GitHub недоступен». Сервис в обеих сетях: `default` (чтобы *arr видели его по имени) и `network_service` (DC + service_dns).
 
+### Замена qBittorrent на Torrent Service
+
+qBittorrent выводится из строя после переноса всех раздач:
+
+1. В Torrent Service (шапка ⇩ qBittorrent): WebUI `http://192.168.1.37:8080`, логин/пароль qBittorrent, пути пустые, «Категории → папки» снять → Импортировать. Данных нет в загрузках — скопируются из папки qBittorrent (`/qbittorrent`, read-only), есть — останутся на месте; хэши перепроверяются без скачивания. В итоге «Пропущено: 0» (иначе — разобрать список).
+2. Дождаться конца проверки, затем `make remove-qbittorrent`: контейнер, образ, config и загрузки qBittorrent удаляются, compose правится сам (блок удалён, *arr переключены на `folders/torrent_service/downloads`) — проверить `git diff` и закоммитить.
+3. В Radarr/Sonarr/Lidarr: Settings → Download Clients → qBittorrent → Host `service_torrent_service`, Port `8280`, логин/пароль Torrent Service → `make up-media`.
+
 ## SearXNG (приватный поиск)
 
 Метапоисковик (`searxng/searxng`), порт `8888` — агрегирует Google/Bing/DuckDuckGo и др., без трекинга и рекламы. Просто открой `http://<IP-сервера>:8888` и укажи адрес как поисковую систему в браузере (открой `:8888/preferences` → «Ваш браузер» — там готовые ссылки-подсказки).

@@ -27,7 +27,11 @@ SXNG := service_searxng
 PT   := service_portainer
 WT   := service_watchtower
 BRAVE := service_brave
-MEDIA := service_dns service_qbittorrent service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin
+# qBittorrent выводится из строя: make remove-qbittorrent (после импорта в Torrent Service). Пока его блок есть
+# в compose — сервис участвует в списках ниже, после — выпадает из них сам
+QBT := $(shell grep -qE '^  service_qbittorrent:' docker-compose.yml && echo service_qbittorrent)
+QBT_DIRS := $(if $(QBT),folders/qbittorrent/config folders/qbittorrent/downloads )
+MEDIA := service_dns $(QBT) service_radarr service_sonarr service_lidarr service_bazarr service_jellyfin
 # хвосты после remove-*: dangling-образы старых сборок + build cache
 # (базовые образы типа ubuntu остаются тегированными — их берёт только ручной docker image prune -a)
 PRUNE := docker image prune -f && docker builder prune -f
@@ -40,7 +44,7 @@ NOJUNK := && docker image prune -f
   up up-dc up-nas up-plex up-media up-tg up-registry up-vaultwarden up-acestream up-metube up-hlsdl up-torrent up-ldapmanager up-searxng up-portainer up-watchtower up-brave \
   down down-dc down-nas down-plex down-media down-tg down-registry down-vaultwarden down-acestream down-metube down-hlsdl down-torrent down-ldapmanager down-searxng down-portainer down-watchtower down-brave \
   build build-dc build-nas build-plex build-media build-tg build-registry build-vaultwarden build-acestream build-metube build-hlsdl build-torrent build-ldapmanager build-searxng build-portainer build-watchtower \
-  remove remove-dc remove-nas remove-plex remove-media remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-torrent remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
+  remove remove-dc remove-nas remove-plex remove-media remove-qbittorrent remove-tg remove-registry remove-vaultwarden remove-acestream remove-metube remove-hlsdl remove-torrent remove-ldapmanager remove-searxng remove-portainer remove-watchtower remove-brave \
   prune \
   logs ps users user-add user-del user-pass folders-link folders-unlink
 
@@ -83,7 +87,7 @@ up-registry: ## запустить Docker Registry (хранилище обра�
 	docker compose up -d $(REG)
 up-tg: ## запустить Telegram-прокси (сборка из github при первом запуске)
 	docker compose up -d $(TG)
-up-media: ## запустить media-стек (qBittorrent + Radarr/Sonarr/Lidarr + Bazarr + Jellyfin)
+up-media: ## запустить media-стек (Radarr/Sonarr/Lidarr + Bazarr + Jellyfin + DNS; qBittorrent — пока не выведен)
 	docker compose up -d $(MEDIA)
 up-plex: ## запустить только Plex
 	docker compose up -d $(PLEX)
@@ -194,10 +198,10 @@ remove: ## !!! удалить ВЕСЬ стек: контейнеры, обра�
 	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить ВЕСЬ стек БЕЗВОЗВРАТНО (контейнеры, образы, volume, данные)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
 	docker compose down --rmi all --volumes --remove-orphans
 	sudo rm -rf folders/samba_addc folders/users folders/share folders/transmission folders/plex_media_server \
-	  folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/torrent_service folders/searxng folders/portainer folders/brave
+	  $(if $(QBT),folders/qbittorrent )folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media folders/registry folders/vaultwarden folders/acestream folders/hls_dl folders/torrent_service folders/searxng folders/portainer folders/brave
 	mkdir -p folders/samba_addc/etc folders/samba_addc/lib folders/users folders/share \
 	  folders/plex_media_server/library folders/plex_media_server/movies folders/plex_media_server/tvseries \
-	  folders/qbittorrent/config folders/qbittorrent/downloads folders/radarr/config folders/sonarr/config \
+	  $(QBT_DIRS)folders/radarr/config folders/sonarr/config \
 	  folders/lidarr/config folders/bazarr/config folders/jellyfin/config folders/media/movies folders/media/tv folders/media/music folders/media/youtube \
 	  folders/registry folders/vaultwarden/config folders/acestream folders/hls_dl/downloads folders/hls_dl/data folders/torrent_service/downloads folders/torrent_service/state folders/torrent_service/keytab folders/searxng folders/portainer
 	@$(PRUNE)
@@ -224,15 +228,41 @@ remove-nas: ## !!! удалить файловый сервер полность
 	@$(PRUNE)
 
 remove-media: ## !!! удалить весь media-стек: контейнеры, образы, volume, ВСЕ загрузки и медиатеку
-	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить media-стек (qBittorrent, Radarr, Sonarr, Lidarr, Bazarr, Jellyfin) БЕЗВОЗВРАТНО (контейнеры, образы, volume, ВСЕ загрузки и медиатеку)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
+	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить media-стек ($(if $(QBT),qBittorrent, )Radarr, Sonarr, Lidarr, Bazarr, Jellyfin) БЕЗВОЗВРАТНО (контейнеры, образы, volume, ВСЕ загрузки и медиатеку)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
 	@imgs=$$(docker compose images -q $(MEDIA) 2>/dev/null); \
 	docker compose rm -sfv $(MEDIA); \
 	for i in $$imgs; do docker rmi $$i || true; done; \
-	sudo rm -rf folders/qbittorrent folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media; \
-	mkdir -p folders/qbittorrent/config folders/qbittorrent/downloads folders/radarr/config folders/sonarr/config \
+	sudo rm -rf $(if $(QBT),folders/qbittorrent )folders/radarr folders/sonarr folders/lidarr folders/bazarr folders/jellyfin folders/media; \
+	mkdir -p $(QBT_DIRS)folders/radarr/config folders/sonarr/config \
 	  folders/lidarr/config folders/bazarr/config folders/jellyfin/config folders/media/movies folders/media/tv folders/media/music; \
 	echo "OK: media-стек удалён полностью (контейнеры, образы, volume, загрузки и медиатека)"
 	@$(PRUNE)
+
+ifeq ($(QBT),)
+remove-qbittorrent:
+	@echo "qBittorrent уже выведен из compose — нечего удалять"
+else
+remove-qbittorrent: ## !!! вывести qBittorrent из строя (после импорта в Torrent Service): контейнер, образ, config и ВСЕ загрузки folders/qbittorrent; compose — блок удаляется, *arr переключаются на загрузки Torrent Service (проверить git diff, закоммитить)
+	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить qBittorrent БЕЗВОЗВРАТНО (контейнер, образ, config и ВСЕ загрузки в folders/qbittorrent)? Импорт в Torrent Service должен быть завершён, проверка хэшей пройдена. Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
+	@if [ -z "$$(ls -A folders/torrent_service/downloads 2>/dev/null)" ]; then echo "ОТМЕНЕНО: folders/torrent_service/downloads пуста — сначала импортируй торренты в Torrent Service (⇩ qBittorrent в шапке) и дождись проверки хэшей"; exit 1; fi
+	@img=$$(docker compose images -q $(QBT) 2>/dev/null); \
+	docker compose rm -sfv $(QBT); \
+	if [ -n "$$img" ]; then docker rmi $$img || true; fi; \
+	sudo rm -rf folders/qbittorrent; \
+	perl -0pi -e 's/\n\n  service_qbittorrent:.*?\n\n/\n/s' docker-compose.yml; \
+	sed -i -e 's#\./folders/qbittorrent/downloads:/downloads$$#./folders/torrent_service/downloads:/downloads#' \
+	  -e '/\.\/folders\/qbittorrent\/downloads:\/qbittorrent:ro$$/d' -e '/# папка qBittorrent (read-only)/d' -e '/QBT_COPY_FROM/d' \
+	  -e 's/ service_qbittorrent service_radarr/ service_radarr/' -e '\#Порты 8280/6882: 8080/6881 заняты qBittorrent#d' \
+	  -e 's/^\(  # Media-стек: \)qBittorrent/\1Torrent Service/' -e 's/напр\. service_qbittorrent:8080/напр. service_torrent_service:8280/' \
+	  -e 's/связь qBittorrent <-> \*arr/связь Torrent Service <-> *arr/' -e 's/# Исключение — qBittorrent: он/# Исключение — Torrent Service: он/' \
+	  -e 's/качает через qBittorrent/качает через Torrent Service/' docker-compose.yml; \
+	docker compose config -q && echo "compose: OK" || { echo "compose: ОШИБКА после правки — смотри git diff docker-compose.yml"; exit 1; }; \
+	echo "OK: qBittorrent удалён (контейнер, образ, config, загрузки). Дальше:"; \
+	echo "  1. git diff docker-compose.yml — проверить, закоммитить"; \
+	echo "  2. Radarr/Sonarr/Lidarr → Settings → Download Clients → qBittorrent: Host service_torrent_service, Port 8280, логин/пароль Torrent Service"; \
+	echo "  3. make up-media — пересоздать *arr с загрузками Torrent Service"; \
+	$(PRUNE)
+endif
 
 remove-plex: ## !!! удалить Plex полностью: контейнер, образ, volume, библиотеку и медиа
 	@if [ "$(CONFIRM)" != "yes" ]; then printf "Удалить $(PLEX) БЕЗВОЗВРАТНО (контейнер, образ, volume, библиотеку и ВСЁ медиа)? Введите yes: "; read a; [ "$$a" = "yes" ] || { echo "ОТМЕНЕНО"; exit 1; }; fi
