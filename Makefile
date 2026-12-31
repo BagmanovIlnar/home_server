@@ -31,6 +31,9 @@ MEDIA := service_dns service_qbittorrent service_radarr service_sonarr service_l
 # хвосты после remove-*: dangling-образы старых сборок + build cache
 # (базовые образы типа ubuntu остаются тегированными — их берёт только ручной docker image prune -a)
 PRUNE := docker image prune -f && docker builder prune -f
+# хвост после каждой пересборки/обновления (build-*/pull-*): образ, потерявший тег, удаляется сразу;
+# кэш сборки не трогает
+NOJUNK := && docker image prune -f
 
 .DEFAULT_GOAL := help
 .PHONY: help env \
@@ -51,7 +54,7 @@ env: ## создать .env из шаблона (если ещё нет)
 
 up: ## запустить весь стек (сборка + старт)
 	@test -f .env || { echo "ОШИБКА: нет .env — сначала: make env  (затем пропиши пароли в .env)"; exit 1; }
-	docker compose up -d --build
+	docker compose up -d --build $(NOJUNK)
 up-dc: ## запустить только домен-контроллер
 	docker compose up -d $(DC)
 up-nas: ## запустить только файловый сервер (потребует DC)
@@ -126,37 +129,37 @@ down-plex: ## остановить Plex
 
 build: ## собрать кастомные образы (dc, nas, tg) и обновить готовые (pull)
 	docker compose build
-	docker compose pull $(MEDIA) $(PLEX) $(VW) $(REG) $(MT) $(SXNG) $(PT) $(WT) $(BRAVE)
+	docker compose pull $(MEDIA) $(PLEX) $(VW) $(REG) $(MT) $(SXNG) $(PT) $(WT) $(BRAVE) $(NOJUNK)
 build-dc: ## собрать образ домен-контроллера
-	docker compose build $(DC)
+	docker compose build $(DC) $(NOJUNK)
 build-nas: ## собрать образ файлового сервера
-	docker compose build $(NAS)
+	docker compose build $(NAS) $(NOJUNK)
 build-plex: ## скачать/обновить готовый образ Plex (pull)
-	docker compose pull $(PLEX)
+	docker compose pull $(PLEX) $(NOJUNK)
 build-portainer: ## скачать/обновить образ Portainer
-	docker compose pull $(PT)
+	docker compose pull $(PT) $(NOJUNK)
 build-watchtower: ## скачать/обновить образ Watchtower
-	docker compose pull $(WT)
+	docker compose pull $(WT) $(NOJUNK)
 build-metube: ## скачать/обновить образ MeTube
-	docker compose pull $(MT)
+	docker compose pull $(MT) $(NOJUNK)
 build-hlsdl: ## пересобрать образ HLS-DL из github
-	docker compose build $(HLS)
-build-torrent: ## пересобрать образ Torrent Service из github
-	docker compose build $(TS)
+	docker compose build $(HLS) $(NOJUNK)
+build-torrent: ## пересобрать образ Torrent Service из github (старый образ удаляется)
+	docker compose build $(TS) $(NOJUNK)
 build-ldapmanager: ## пересобрать образ LDAP Manager из github
-	docker compose build $(LDAPM)
+	docker compose build $(LDAPM) $(NOJUNK)
 build-searxng: ## скачать/обновить образ SearXNG
-	docker compose pull $(SXNG)
+	docker compose pull $(SXNG) $(NOJUNK)
 build-acestream: ## пересобрать образы Ace Stream (движок: версия — ACESTREAM_URL; proxy: обновление из github)
-	docker compose build $(ACEALL)
+	docker compose build $(ACEALL) $(NOJUNK)
 build-vaultwarden: ## скачать/обновить образ Vaultwarden
-	docker compose pull $(VW)
+	docker compose pull $(VW) $(NOJUNK)
 build-registry: ## скачать/обновить образ registry
-	docker compose pull $(REG)
+	docker compose pull $(REG) $(NOJUNK)
 build-tg: ## пересобрать образ Telegram-прокси из github
-	docker compose build $(TG)
+	docker compose build $(TG) $(NOJUNK)
 build-media: ## скачать/обновить готовые образы media-стека (pull)
-	docker compose pull $(MEDIA)
+	docker compose pull $(MEDIA) $(NOJUNK)
 
 # ---------- ДАННЫЕ НА БОЛЬШОМ ДИСКЕ ----------
 # folders/ целиком копируется на большой диск и заменяется символической ссылкой: compose монтирует пути
